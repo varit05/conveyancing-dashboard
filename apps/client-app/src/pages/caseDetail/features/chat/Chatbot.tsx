@@ -22,6 +22,8 @@ export const Chatbot = memo(function Chatbot({ context }: ChatbotProps) {
   ]);
   const [input, setInput] = useState("");
   const [isTyping, setIsTyping] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [provider, setProvider] = useState<string | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -33,10 +35,19 @@ export const Chatbot = memo(function Chatbot({ context }: ChatbotProps) {
     scrollToBottom();
   }, [messages]);
 
+  // Build conversation history for the API from current messages
+  const conversationHistory = useMemo(
+    () =>
+      messages
+        .filter((m) => m.id !== "welcome")
+        .map((m) => ({ role: m.role, content: m.content })),
+    [messages],
+  );
+
   const handleSend = useCallback(
-    (text?: string) => {
+    async (text?: string) => {
       const query = text || input.trim();
-      if (!query) return;
+      if (!query || isTyping) return;
 
       msgCounter++;
       const userMsg: ChatMessageType = {
@@ -49,10 +60,10 @@ export const Chatbot = memo(function Chatbot({ context }: ChatbotProps) {
       setMessages((prev) => [...prev, userMsg]);
       setInput("");
       setIsTyping(true);
+      setError(null);
 
-      // Simulate brief thinking delay
-      setTimeout(() => {
-        const answer = askQuestion(query, context);
+      try {
+        const answer = await askQuestion(query, context, conversationHistory);
         msgCounter++;
         const assistantMsg: ChatMessageType = {
           id: `assistant-${msgCounter}`,
@@ -61,18 +72,34 @@ export const Chatbot = memo(function Chatbot({ context }: ChatbotProps) {
           timestamp: new Date().toISOString(),
         };
         setMessages((prev) => [...prev, assistantMsg]);
+        if (answer.provider) setProvider(answer.provider);
+      } catch (err) {
+        msgCounter++;
+        const errorMsg: ChatMessageType = {
+          id: `error-${msgCounter}`,
+          role: "assistant",
+          content:
+            "Sorry, I couldn't process your request. Please check that the backend service is running and try again.",
+          timestamp: new Date().toISOString(),
+        };
+        setMessages((prev) => [...prev, errorMsg]);
+        setError(err instanceof Error ? err.message : "Unknown error");
+      } finally {
         setIsTyping(false);
-      }, 400);
+      }
     },
-    [input, context],
+    [input, context, conversationHistory, isTyping],
   );
 
-  const handleKeyDown = useCallback((e: React.KeyboardEvent) => {
-    if (e.key === "Enter" && !e.shiftKey) {
-      e.preventDefault();
-      handleSend();
-    }
-  }, [handleSend]);
+  const handleKeyDown = useCallback(
+    (e: React.KeyboardEvent) => {
+      if (e.key === "Enter" && !e.shiftKey) {
+        e.preventDefault();
+        handleSend();
+      }
+    },
+    [handleSend],
+  );
 
   const suggestions = useMemo(() => getSuggestedQuestions(), []);
 
@@ -88,10 +115,30 @@ export const Chatbot = memo(function Chatbot({ context }: ChatbotProps) {
             Case Assistant
           </h3>
           <p className="text-[10px] font-bold text-slate-400 uppercase tracking-tight">
-            Powered by Rule Engine
+            {provider === "ollama"
+              ? "Powered by Local AI (Ollama)"
+              : provider === "openai"
+                ? "Powered by OpenAI"
+                : "Powered by LLM"}
           </p>
         </div>
+        {provider && (
+          <div className="ml-auto">
+            <span
+              className={`inline-block w-2 h-2 rounded-full ${
+                provider === "none" ? "bg-red-400" : "bg-green-400"
+              }`}
+            />
+          </div>
+        )}
       </div>
+
+      {/* Error banner */}
+      {error && (
+        <div className="px-8 py-3 bg-red-50 border-b border-red-100 text-xs text-red-600 font-medium">
+          Connection error — make sure the backend is running.
+        </div>
+      )}
 
       {/* Messages */}
       <div className="flex-1 overflow-y-auto p-8 space-y-6">
@@ -122,14 +169,17 @@ export const Chatbot = memo(function Chatbot({ context }: ChatbotProps) {
       <div className="p-8 pt-0">
         {messages.length <= 1 && (
           <div className="mb-6">
-            <div className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-3">Quick Questions</div>
+            <div className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-3">
+              Quick Questions
+            </div>
             <div className="flex flex-wrap gap-2">
               {suggestions.slice(0, 4).map((s) => (
                 <button
                   key={s}
                   type="button"
                   onClick={() => handleSend(s)}
-                  className="text-[10px] font-bold px-4 py-2 bg-white hover:bg-primary-50 border border-slate-200 hover:border-primary-200 rounded-xl text-slate-600 hover:text-primary-600 transition-all cursor-pointer shadow-sm"
+                  disabled={isTyping}
+                  className="text-[10px] font-bold px-4 py-2 bg-white hover:bg-primary-50 border border-slate-200 hover:border-primary-200 rounded-xl text-slate-600 hover:text-primary-600 transition-all cursor-pointer shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   {s}
                 </button>
@@ -147,7 +197,8 @@ export const Chatbot = memo(function Chatbot({ context }: ChatbotProps) {
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={handleKeyDown}
             placeholder="Ask anything about your case..."
-            className="w-full pl-6 pr-24 py-4 bg-slate-50 border border-slate-200 rounded-2xl text-sm font-medium focus:bg-white transition-all shadow-inner"
+            disabled={isTyping}
+            className="w-full pl-6 pr-24 py-4 bg-slate-50 border border-slate-200 rounded-2xl text-sm font-medium focus:bg-white transition-all shadow-inner disabled:opacity-50"
           />
           <div className="absolute right-2 top-2 bottom-2">
             <button
