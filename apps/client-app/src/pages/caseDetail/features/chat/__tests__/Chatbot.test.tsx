@@ -6,6 +6,20 @@ import type { CaseData } from "../../../../../data/models/case";
 import type { Task } from "../../../../../data/models/task";
 import type { CaseEvent } from "../../../../../data/models/event";
 
+// Mock the chat engine module
+vi.mock("../chatEngine", () => ({
+  askQuestion: vi.fn().mockResolvedValue({
+    content: "This is a mocked LLM response.",
+    provider: "ollama",
+  }),
+  getSuggestedQuestions: vi.fn().mockReturnValue([
+    "What's happening with my case?",
+    "How much progress has been made?",
+    "What's blocking the case?",
+    "When will we exchange contracts?",
+  ]),
+}));
+
 // Mock scrollIntoView for jsdom
 beforeEach(() => {
   Element.prototype.scrollIntoView = vi.fn();
@@ -129,6 +143,11 @@ describe("Chatbot", () => {
     render(<Chatbot context={mockContext} />);
     const headerElements = screen.getAllByText("Case Assistant");
     expect(headerElements.length).toBeGreaterThan(0);
+  });
+
+  it("shows powered by LLM label", () => {
+    render(<Chatbot context={mockContext} />);
+    expect(screen.getByText("Powered by LLM")).toBeInTheDocument();
   });
 
   it("shows quick suggestion buttons when no messages sent", () => {

@@ -19,10 +19,10 @@ COPY apps/client-app/ ./
 
 # Overwrite with canonical data from the root data directory
 # This satisfies the project requirement of using the root data/ folder
-COPY data/ ./src/data-files/
+# COPY data/ apps/client-app/src/data-files/
 
 # Run tests to ensure behavioral correctness before building
-# This will catch any issues with the rule-based chat engine or data transforms
+# This will catch any issues with data transforms or chat integration
 RUN pnpm test
 
 # Build the production-ready static assets

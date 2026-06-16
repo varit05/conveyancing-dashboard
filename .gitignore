@@ -6,6 +6,7 @@ tmp
 .vscode-test/
 *.vsix
 
+.venv
 .DS_Store
 .idea
 .husky/_/
