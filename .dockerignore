@@ -1,0 +1,12 @@
+node_modules/
+.git/
+dist/
+.DS_Store
+*.md
+.gitignore
+pnpm-debug.log
+.vscode/
+.idea/
+**/node_modules/
+**/dist/
+**/build/
