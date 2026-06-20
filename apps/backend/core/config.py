@@ -1,27 +1,27 @@
-import os
-
-from pydantic import ConfigDict
-from pydantic_settings import BaseSettings
-
+from pydantic import Field
+from pydantic_settings import BaseSettings, SettingsConfigDict
 
 class Settings(BaseSettings):
     APP_NAME: str = "Property Analysis API"
     APP_VERSION: str = "1.0.0"
     DEBUG: bool = True
+    LOG_LEVEL: str = "INFO"
 
     # Environment
     ENVIRONMENT: str = "development"  # "development" or "production"
 
     # OLLAMA for local development
-    OLLAMA_HOST = os.getenv("OLLAMA_HOST", "http://localhost:11434")
-    OLLAMA_MODEL = os.getenv("OLLAMA_MODEL", "llama3.2")
+    OLLAMA_HOST: str = Field(default="http://localhost:11434")
+    OLLAMA_MODEL: str = Field(default="llama3.2")
 
     # OpenAI Config
-    OPENAI_API_KEY = os.getenv("OPENAI_API_KEY", "")
-    OPENAI_MODEL = os.getenv("OPENAI_MODEL", "gpt-4o-mini")
-    REQUEST_TIMEOUT = float(os.getenv("LLM_TIMEOUT", "60"))
+    OPENAI_API_KEY: str = Field(default="")
+    OPENAI_MODEL: str = Field(default="gpt-4o-mini")
+    REQUEST_TIMEOUT: float = Field(default=60.0, alias="LLM_TIMEOUT")
 
-    model_config = ConfigDict(env_file=".env", env_file_encoding="utf-8")
+    model_config = SettingsConfigDict(
+        env_file=".env", env_file_encoding="utf-8", populate_by_name=True
+    )
 
 
 settings = Settings()

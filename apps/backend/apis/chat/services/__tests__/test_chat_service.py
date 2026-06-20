@@ -2,9 +2,9 @@
 Tests for the chat service (context formatting, LLM provider logic).
 """
 
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock, Mock, patch
 
-import httpx
+import httpx2
 import pytest
 
 from apis.chat.services.chat_service import (
@@ -13,7 +13,6 @@ from apis.chat.services.chat_service import (
     _call_openai,
     get_chat_response,
 )
-
 
 # ---------------------------------------------------------------------------
 # Fixtures — sample case context
@@ -160,15 +159,13 @@ class TestCallOllama:
     @pytest.mark.asyncio
     async def test_successful_call(self):
         messages = [{"role": "user", "content": "Hello"}]
-        mock_resp = AsyncMock(spec=httpx.Response)
-        mock_resp.raise_for_status = AsyncMock()
-        mock_resp.json.return_value = {
-            "message": {"content": "Hello! How can I help?"}
-        }
+        mock_resp = AsyncMock(spec=httpx2.Response)
+        mock_resp.raise_for_status = Mock()
+        mock_resp.json.return_value = {"message": {"content": "Hello! How can I help?"}}
 
-        async with httpx.AsyncClient() as client:
+        async with httpx2.AsyncClient() as client:
             with patch.object(client, "post", AsyncMock(return_value=mock_resp)):
-                result = await _call_ollama(messages, "context", client)
+                result = await _call_ollama(messages, client)
 
         assert result == "Hello! How can I help?"
 
@@ -176,24 +173,24 @@ class TestCallOllama:
     async def test_http_error_returns_none(self):
         messages = [{"role": "user", "content": "Hello"}]
 
-        async with httpx.AsyncClient() as client:
+        async with httpx2.AsyncClient() as client:
             with patch.object(
-                client, "post", AsyncMock(side_effect=httpx.HTTPError("fail"))
+                client, "post", AsyncMock(side_effect=httpx2.HTTPError("fail"))
             ):
-                result = await _call_ollama(messages, "context", client)
+                result = await _call_ollama(messages, client)
 
         assert result is None
 
     @pytest.mark.asyncio
     async def test_missing_content_returns_empty_string(self):
         messages = [{"role": "user", "content": "Hello"}]
-        mock_resp = AsyncMock(spec=httpx.Response)
-        mock_resp.raise_for_status = AsyncMock()
+        mock_resp = AsyncMock(spec=httpx2.Response)
+        mock_resp.raise_for_status = Mock()
         mock_resp.json.return_value = {"message": {}}
 
-        async with httpx.AsyncClient() as client:
+        async with httpx2.AsyncClient() as client:
             with patch.object(client, "post", AsyncMock(return_value=mock_resp)):
-                result = await _call_ollama(messages, "context", client)
+                result = await _call_ollama(messages, client)
 
         assert result == ""
 
@@ -207,7 +204,7 @@ class TestCallOpenAI:
     @pytest.mark.asyncio
     async def test_no_api_key_returns_none(self):
         messages = [{"role": "user", "content": "Hello"}]
-        with patch("apis.chat.services.chat_service.OPENAI_API_KEY", ""):
+        with patch("core.config.settings.OPENAI_API_KEY", ""):
             result = await _call_openai(messages)
         assert result is None
 
