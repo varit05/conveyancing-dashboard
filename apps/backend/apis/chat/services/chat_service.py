@@ -5,25 +5,15 @@ Primary: Ollama (local)
 Fallback: OpenAI API
 """
 
-import json
 import logging
-import os
-from typing import Optional
+from typing import Any, Optional
 
-import httpx
+import httpx2
 from openai import AsyncOpenAI
 
+from core.config import settings
+
 logger = logging.getLogger(__name__)
-
-# ---------------------------------------------------------------------------
-# Configuration
-# ---------------------------------------------------------------------------
-
-OLLAMA_HOST = os.getenv("OLLAMA_HOST", "http://localhost:11434")
-OLLAMA_MODEL = os.getenv("OLLAMA_MODEL", "llama3.2")
-OPENAI_API_KEY = os.getenv("OPENAI_API_KEY", "")
-OPENAI_MODEL = os.getenv("OPENAI_MODEL", "gpt-4o-mini")
-REQUEST_TIMEOUT = float(os.getenv("LLM_TIMEOUT", "60"))
 
 # ---------------------------------------------------------------------------
 # System prompt
@@ -54,10 +44,10 @@ _openai_client: Optional[AsyncOpenAI] = None
 def _get_openai_client() -> Optional[AsyncOpenAI]:
     """Lazy initialization of the OpenAI client."""
     global _openai_client
-    if not OPENAI_API_KEY:
+    if not settings.OPENAI_API_KEY:
         return None
     if _openai_client is None:
-        _openai_client = AsyncOpenAI(api_key=OPENAI_API_KEY)
+        _openai_client = AsyncOpenAI(api_key=settings.OPENAI_API_KEY)
     return _openai_client
 
 
@@ -66,7 +56,7 @@ def _get_openai_client() -> Optional[AsyncOpenAI]:
 # ---------------------------------------------------------------------------
 
 
-def _format_case_context(context: dict) -> str:
+def _format_case_context(context: dict[str, Any]) -> str:
     """Turn the case context dict into a readable block for the LLM."""
     lines = ["## Case Data", ""]
 
@@ -187,14 +177,13 @@ def _format_case_context(context: dict) -> str:
 
 
 async def _call_ollama(
-    messages: list[dict],
-    context_str: str,
-    client: httpx.AsyncClient,
+    messages: list[dict[str, str]],
+    client: httpx2.AsyncClient,
 ) -> Optional[str]:
     """Call Ollama API. Returns response text or None on failure."""
     try:
         payload = {
-            "model": OLLAMA_MODEL,
+            "model": settings.OLLAMA_MODEL,
             "messages": messages,
             "stream": False,
             "options": {
@@ -203,9 +192,9 @@ async def _call_ollama(
             },
         }
         resp = await client.post(
-            f"{OLLAMA_HOST}/api/chat",
+            f"{settings.OLLAMA_HOST}/api/chat",
             json=payload,
-            timeout=REQUEST_TIMEOUT,
+            timeout=settings.REQUEST_TIMEOUT,
         )
         resp.raise_for_status()
         data = resp.json()
@@ -215,7 +204,7 @@ async def _call_ollama(
         return None
 
 
-async def _call_openai(messages: list[dict]) -> Optional[str]:
+async def _call_openai(messages: list[dict[str, str]]) -> Optional[str]:
     """Call OpenAI API. Returns response text or None on failure."""
     client = _get_openai_client()
     if not client:
@@ -223,7 +212,7 @@ async def _call_openai(messages: list[dict]) -> Optional[str]:
         return None
     try:
         response = await client.chat.completions.create(
-            model=OPENAI_MODEL,
+            model=settings.OPENAI_MODEL,
             messages=messages,
             temperature=0.3,
             max_tokens=1024,
@@ -241,9 +230,9 @@ async def _call_openai(messages: list[dict]) -> Optional[str]:
 
 async def get_chat_response(
     user_message: str,
-    context: dict,
-    conversation_history: Optional[list[dict]] = None,
-) -> dict:
+    context: dict[str, Any],
+    conversation_history: Optional[list[dict[str, str]]] = None,
+) -> dict[str, str]:
     """
     Generate a chat response using LLM with case context.
 
@@ -270,8 +259,8 @@ async def get_chat_response(
     messages.append({"role": "user", "content": user_message})
 
     # Try Ollama first
-    async with httpx.AsyncClient() as http_client:
-        result = await _call_ollama(messages, context_str, http_client)
+    async with httpx2.AsyncClient() as http_client:
+        result = await _call_ollama(messages, http_client)
         if result:
             return {"content": result, "provider": "ollama"}
 

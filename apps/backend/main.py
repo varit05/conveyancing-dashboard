@@ -6,18 +6,18 @@ Provides a /api/chat endpoint that proxies user messages to an LLM
 """
 
 import logging
-import os
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from apis.chat import chat_router
+from core.config import settings
 
 # ---------------------------------------------------------------------------
 # Logging
 # ---------------------------------------------------------------------------
 
 logging.basicConfig(
-    level=os.getenv("LOG_LEVEL", "INFO"),
+    level=settings.LOG_LEVEL,
     format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
 )
 logger = logging.getLogger(__name__)
@@ -26,7 +26,7 @@ logger = logging.getLogger(__name__)
 # App
 # ---------------------------------------------------------------------------
 
-app = FastAPI(title="Conveyancing Chat API", version="1.0.0")
+app = FastAPI(title=settings.APP_NAME, version=settings.APP_VERSION)
 
 # Allow the frontend dev server / nginx origin
 app.add_middleware(
